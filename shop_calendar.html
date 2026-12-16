@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>매장별 대회 일정 | TCG Calendar</title>
+  <link rel="stylesheet" href="asset/data-pages-theme.css">
+  <link rel="stylesheet" href="asset/site-nav.css" data-common-site-nav>
+  <script src="asset/site-nav.js" defer></script>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; font: 1rem/1.5 system-ui, "Malgun Gothic", sans-serif; }
+    .site-nav { min-height: 52px; }
+    .page-header { padding: 38px 20px 34px; text-align: center; }
+    .page-header h1 { margin: 0; font-size: clamp(1.55rem, 4vw, 2.2rem); letter-spacing: -.045em; }
+    .page-header-sub { margin: 7px 0 0; }
+    .page-main { max-width: 1220px; margin: 24px auto 64px; padding: 0 18px; }
+    .surface { background: #fff; border: 1px solid var(--page-line); border-radius: 14px; padding: 22px; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .surface h2 { margin: 0; color: var(--page-navy); font-size: 1.3rem; letter-spacing: -.035em; }
+    .subtext { color: #54657a; margin: 4px 0 0; }
+    .action {
+      display: inline-flex; justify-content: center; align-items: center; min-height: 44px;
+      padding: 8px 15px; border: 1px solid #cad5e0; border-radius: 8px; background: #fff;
+      color: var(--page-navy); font: inherit; font-weight: 700; cursor: pointer;
+    }
+    .action:hover { background: #eef3f8; }
+    .action.primary { background: var(--page-navy); border-color: var(--page-navy); color: #fff; }
+    .action.primary:hover { background: var(--page-navy-2); }
+    .action:disabled { opacity: .55; cursor: default; }
+    :where(button, input):focus-visible { outline: 3px solid #a45800; outline-offset: 2px; }
+    .favorites { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+    .favorite, .remove-shop {
+      display: inline-flex; gap: 7px; align-items: baseline; background: #eef3f8;
+      border: 1px solid #dce5ee; border-radius: 7px; padding: 5px 9px; color: #253247;
+      font: inherit; font-size: .875rem; overflow-wrap: anywhere;
+    }
+    .favorite-region { color: #51647a; }
+    .week-filter { display: flex; flex-wrap: wrap; align-items: start; gap: 6px 10px; margin-bottom: 14px; }
+    .week-filter > strong { flex: 0 0 42px; padding-top: 5px; font-size: .875rem; }
+    .week-filter .favorites { flex: 1 1 0; min-width: 0; margin: 0; }
+    .filter-option { cursor: pointer; text-align: left; }
+    .filter-option:hover { background: #fff1dd; border-color: #b46508; }
+    .filter-option[aria-pressed="true"] { background: #fff1dd; border-color: #b46508; color: #783c00; }
+    .filter-option[aria-pressed="true"] .favorite-region { color: #783c00; }
+    .week-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+    .day {
+      display: flex; flex-direction: column; gap: 10px; min-height: 156px; min-width: 0;
+      text-align: left; padding: 12px 10px; border: 1px solid var(--page-line); border-radius: 10px;
+      background: #f8fafc; color: var(--page-navy); font: inherit; cursor: pointer;
+    }
+    .day:hover { background: #fff1dd; border-color: #b46508; }
+    .day[aria-expanded="true"] { background: #fff5e7; border-color: #b46508; box-shadow: inset 0 0 0 1px #b46508; }
+    .day[aria-expanded="true"]:hover { background: #ffedd2; }
+    .day-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 7px; font-size: .9rem; }
+    .day-date strong { font-size: 1.1rem; }
+    .today-tag { color: #813d00; font-size: .875rem; font-weight: 700; }
+    .games { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .event-line { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; min-width: 0; }
+    .game {
+      display: inline-flex; align-items: center; gap: 6px; width: fit-content;
+      border-radius: 5px; padding: 3px 7px; background: #e5edf5; color: #233851;
+      font-size: .875rem; font-weight: 700; overflow-wrap: anywhere;
+    }
+    .game::before { content: ""; flex: 0 0 6px; height: 6px; border-radius: 50%; background: var(--game-color, #586981); }
+    .empty-day, .message { color: #54657a; font-size: .9rem; }
+    #week-status, #picker-status { margin: 12px 0 0; }
+    #startup { margin: 0; }
+    .picker { max-width: 850px; margin: auto; }
+    .picker fieldset { border: 0; padding: 0; margin: 18px 0 0; min-width: 0; }
+    .picker legend { padding: 0; margin-bottom: 7px; color: var(--page-navy); font-weight: 750; }
+    .regions { display: flex; flex-wrap: wrap; gap: 7px; }
+    .region { min-height: 38px; padding: 5px 12px; font-size: .9rem; }
+    .region[aria-pressed="true"] { border-color: #b46508; background: #fff1dd; color: #783c00; }
+    .shop-search {
+      width: 100%; margin: 0 0 10px; padding: 9px 11px; border: 1px solid #cad5e0;
+      border-radius: 8px; color: var(--page-navy); font: inherit;
+    }
+    .shop-list { max-height: 300px; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; padding: 3px; }
+    .shop-list .message { grid-column: 1 / -1; margin: 0; }
+    .shop-option {
+      display: flex; align-items: center; gap: 9px; min-height: 43px; padding: 7px 10px;
+      background: #f7f9fc; border: 1px solid var(--page-line); border-radius: 7px; cursor: pointer; overflow-wrap: anywhere;
+    }
+    .shop-option:has(input:checked) { border-color: #b46508; background: #fff5e7; }
+    .shop-option input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: #985100; }
+    .remove-shop { cursor: pointer; text-align: left; }
+    .remove-shop:hover { background: #fff1dd; border-color: #b46508; }
+    .selection { border-top: 1px solid var(--page-line); margin-top: 18px; padding-top: 12px; }
+    .selection .favorites { margin-top: 7px; }
+    .actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+    .day-detail { margin-top: 20px; padding-top: 17px; border-top: 1px solid var(--page-line); }
+    .day-content { padding-top: 14px; border-top: 1px solid var(--page-line); }
+    .day-detail h3 { margin: 0; color: var(--page-navy); font-size: 1.1rem; }
+    .detail-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .sort-options { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sort-option { min-height: 34px; padding: 4px 11px; font-size: .875rem; }
+    .sort-option[aria-pressed="true"] { background: #fff1dd; border-color: #b46508; color: #783c00; }
+    .detail-groups { display: grid; gap: 12px; margin-top: 14px; }
+    .detail-group { overflow: hidden; border: 1px solid var(--page-line); border-radius: 9px; }
+    .detail-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-left: 3px solid var(--page-orange); border-bottom: 1px solid #e8aa5c; background: #ffe5bd; }
+    .detail-group-heading h4 { margin: 0; color: #783c00; font-size: .95rem; overflow-wrap: anywhere; }
+    .detail-count { color: #95510d; font-size: .8rem; white-space: nowrap; }
+    .day-details { padding: 0 12px; margin: 0; list-style: none; }
+    .day-details li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 13px; padding: 12px 0; border-bottom: 1px solid var(--page-line); }
+    .day-details li:last-child { border-bottom: 0; }
+    .detail-groups[data-sort="time"] .day-details li { grid-template-columns: minmax(0, 1fr); }
+    .day-details time { font-variant-numeric: tabular-nums; font-weight: 750; color: #314863; }
+    .event-meta { min-width: 0; margin: -6px -8px; padding: 6px 8px; border-radius: 7px; overflow-wrap: anywhere; transition: background-color .15s ease, box-shadow .15s ease; }
+    .event-meta:hover, .event-meta:focus-within { background: #fff5e7; box-shadow: inset 0 0 0 1px #efca9f; }
+    .event-meta strong { display: block; margin: 5px 0 1px; }
+    .event-title-link { color: #225985; text-decoration: none; }
+    .event-title-link:hover { color: #a45100; }
+    .event-title-link:focus-visible { outline: 3px solid #a45800; outline-offset: 2px; }
+    .event-shop { color: #54657a; font-size: .875rem; }
+    #detail-empty { margin: 12px 0 0; }
+    @media (max-width: 760px) {
+      .site-nav { min-height: 50px; }
+    }
+    @media (max-width: 820px) {
+      .week-grid { grid-template-columns: 1fr; gap: 6px; }
+      .day { display: grid; grid-template-columns: 105px minmax(0, 1fr); align-items: start; gap: 6px; min-height: 58px; }
+      .games { flex-flow: row wrap; }
+    }
+    @media (max-width: 560px) {
+      .page-main { padding: 0 10px; margin-top: 14px; }
+      .surface { padding: 13px; }
+      .shop-list { grid-template-columns: minmax(0, 1fr); }
+      .toolbar { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="site-nav" aria-label="주요 메뉴"></nav>
+  <header class="page-header">
+    <h1>매장별 대회 일정</h1>
+    <p class="page-header-sub">즐겨찾기 매장의 이번 주 대회를 확인하세요.</p>
+  </header>
+  <main class="page-main">
+    <p id="startup" class="surface message" role="status">즐겨찾기와 일정을 불러오는 중입니다.</p>
+    <section id="picker" class="surface picker" aria-labelledby="picker-title" hidden>
+      <h2 id="picker-title" tabindex="-1">즐겨찾기 설정</h2>
+      <p class="subtext">지역을 고른 뒤 매장을 선택하세요. 여러 지역의 매장을 함께 저장할 수 있습니다.</p>
+      <fieldset>
+        <legend>지역</legend>
+        <div class="regions" id="regions"></div>
+      </fieldset>
+      <fieldset>
+        <legend>매장</legend>
+        <input id="shop-search" class="shop-search" type="search" placeholder="매장 이름 검색" aria-label="매장 이름 검색" autocomplete="off">
+        <div id="shop-list" class="shop-list"></div>
+      </fieldset>
+      <div class="selection">
+        <strong id="selected-count" aria-live="polite"></strong>
+        <ul id="selected-shops" class="favorites" aria-label="선택한 매장"></ul>
+      </div>
+      <p id="picker-status" class="message" role="status" hidden></p>
+      <div class="actions">
+        <button id="cancel" class="action" type="button">취소</button>
+        <button id="confirm" class="action primary" type="button">확인</button>
+      </div>
+    </section>
+    <section id="calendar-view" class="surface" aria-labelledby="week-title" hidden>
+      <div class="toolbar">
+        <div>
+          <h2 id="week-title">이번 주 일정</h2>
+          <p id="week-range" class="subtext"></p>
+        </div>
+        <button id="edit" class="action" type="button">즐겨찾기 편집</button>
+      </div>
+      <p id="week-status" class="message" role="status" hidden></p>
+      <div id="week-grid" class="week-grid" aria-label="이번 주 날짜별 게임"></div>
+      <section id="day-detail" class="day-detail" aria-label="매장별 상세 일정">
+        <div class="week-filter">
+          <strong id="shop-filter-label">매장</strong>
+          <ul id="favorite-shops" class="favorites" aria-labelledby="shop-filter-label"></ul>
+        </div>
+        <div id="day-content" class="day-content" hidden>
+          <div class="detail-toolbar">
+            <h3 id="detail-date"></h3>
+            <div class="sort-options" role="group" aria-label="상세 일정 정렬">
+              <button id="sort-time" class="action sort-option" type="button" aria-pressed="true">시간순</button>
+              <button id="sort-shop" class="action sort-option" type="button" aria-pressed="false">매장별</button>
+            </div>
+          </div>
+          <p id="detail-empty" class="message" hidden>이날 즐겨찾기 매장 일정이 없습니다.</p>
+          <div id="day-details" class="detail-groups"></div>
+        </div>
+      </section>
+    </section>
+  </main>
+  <script>
+    'use strict';
+    const DB_NAME = 'ShopCalendarDB';
+    const STORE = 'favorites';
+    const ALL_REGIONS = '__all__';
+    const KST_DATE = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
+    });
+    const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+    const GAME_COLORS = {
+      'YUGIOH': '#ae342b', 'YUGIOH RUSH DUEL': '#ba532b', 'POKEMON': '#996300',
+      'ONE PIECE': '#a75421', 'VANGUARD': '#28609c', 'DIGIMON': '#307646',
+      'NIVEL ARENA': '#a93545', 'WUTHERING WAVES': '#15746a', 'RIFTBOUND': '#5c6d37',
+      'GUNDAM': '#923f7b', 'HOLOLIVE': '#6b4e9d', 'WEISS SCHWARZ': '#585f69',
+      'ULTRAMAN': '#137989', 'SHADOWVERSE EVOLVE': '#82553c', 'UNION ARENA': '#7b6f23',
+      'STACKER BATTLE': '#137989', 'STARLIGHT TCG': '#9b356a', 'LUMEN CONDENSOR': '#8648a1',
+      'FLESH AND BLOOD': '#922d34', 'GRAND ARCHIVE': '#464e9a'
+    };
+    const $ = id => document.getElementById(id);
+    const collator = new Intl.Collator('ko', { numeric: true });
+    const byName = (a, b) => collator.compare(a.name, b.name) || collator.compare(a.region, b.region);
+    const shopKey = (region, name) => JSON.stringify([region, name]);
+    const gameKey = game => game.trim().toUpperCase();
+    const isoDay = day => day.toISOString().slice(0, 10);
+    const fromISO = iso => new Date(`${iso}T00:00:00Z`);
+    const shiftDay = (day, amount) => new Date(day.getTime() + amount * 86400000);
+    const dayText = day => `${day.getUTCMonth() + 1}/${day.getUTCDate()} (${WEEKDAYS[day.getUTCDay()]})`;
+
+    const state = {
+      db: null, favorites: new Map(), draft: new Map(), shops: new Map(), regions: [], regionOrder: [],
+      storeFilter: null, detailSort: 'time', detailEvents: [],
+      days: [], events: [], labels: new Map(), missingMonths: [], region: '', today: '',
+      selectedDay: null, hasShownCalendar: false, saving: false
+    };
+
+    function element(tag, className, label) {
+      const el = document.createElement(tag);
+      if (className) el.className = className;
+      if (label !== undefined) el.textContent = label;
+      return el;
+    }
+
+    function message(id, text) {
+      $(id).textContent = text;
+      $(id).hidden = !text;
+    }
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, 2);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'key' });
+        };
+        request.onblocked = () => message('startup', '열려 있는 다른 매장별 일정 탭을 닫으면 저장소가 업데이트됩니다.');
+        request.onsuccess = () => {
+          const db = request.result;
+          db.onversionchange = () => db.close();
+          resolve(db);
+        };
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function loadFavorites() {
+      return new Promise((resolve, reject) => {
+        const tx = state.db.transaction(STORE, 'readonly');
+        const shops = tx.objectStore(STORE).getAll();
+        tx.oncomplete = () => resolve({
+          favorites: new Map(shops.result.map(shop => [shop.key, shop]))
+        });
+        tx.onabort = () => reject(tx.error);
+      });
+    }
+
+    function saveFavorites() {
+      return new Promise((resolve, reject) => {
+        const tx = state.db.transaction(STORE, 'readwrite');
+        const store = tx.objectStore(STORE);
+        for (const key of state.favorites.keys()) {
+          if (!state.draft.has(key)) store.delete(key);
+        }
+        for (const shop of state.draft.values()) {
+          if (!state.favorites.has(shop.key)) store.put(shop);
+        }
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      });
+    }
+
+    async function loadJSON(path) {
+      const response = await fetch(path, { cache: 'no-cache' });
+      if (!response.ok) throw new Error(`${path} (${response.status})`);
+      return response.json();
+    }
+
+    function addShop(region, name) {
+      if (!region || !name) return;
+      const key = shopKey(region, name);
+      state.shops.set(key, { key, region, name });
+    }
+
+    function originalUrl(raw) {
+      if (typeof raw !== 'string') return null;
+      try {
+        const url = new URL(raw);
+        return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function readEvent(event) {
+      const dateTime = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}):\d{2}$/.exec(event.start);
+      const place = /^\[([^\]]+)\]\s*(.+)$/.exec(event.title);
+      if (!dateTime || !place) return null;
+      const region = place[1].trim();
+      const separator = place[2].lastIndexOf(' - ');
+      const name = (separator < 0 ? place[2] : place[2].slice(0, separator)).trim();
+      const game = separator < 0 ? '' : place[2].slice(separator + 3).trim();
+      addShop(region, name);
+      if (!state.days.includes(dateTime[1])) return null;
+      return {
+        key: shopKey(region, name), name, region, game, day: dateTime[1], time: dateTime[2],
+        subject: event.subject?.trim() || '제목 없음', sourceUrl: originalUrl(event.xUrl)
+      };
+    }
+
+    async function loadCalendar() {
+      const parts = Object.fromEntries(KST_DATE.formatToParts(new Date()).map(p => [p.type, p.value]));
+      const today = fromISO(`${parts.year}-${parts.month}-${parts.day}`);
+      state.today = isoDay(today);
+      const monday = shiftDay(today, -((today.getUTCDay() + 6) % 7));
+      state.days = Array.from({ length: 7 }, (_, i) => isoDay(shiftDay(monday, i)));
+      const months = [...new Set(state.days.map(day => day.slice(0, 7)))];
+      const index = await loadJSON('data/calendar_index.json').catch(() => null);
+      const known = Array.isArray(index?.months) ? new Set(index.months.map(month => month.key)) : null;
+      const results = await Promise.allSettled(months.map(month =>
+        known && !known.has(month) ? { events: [] } : loadJSON(`data/calendar_${month}.json`)
+      ));
+      results.forEach((result, i) => {
+        if (result.status === 'fulfilled' && Array.isArray(result.value.events)) {
+          state.events.push(...result.value.events.map(readEvent).filter(Boolean));
+        } else {
+          state.missingMonths.push(months[i]);
+        }
+      });
+    }
+
+    async function loadCatalog() {
+      const data = await loadJSON('data/stats.json');
+      state.regions = data.regions;
+      for (const [name, regionIndex] of data.stores) addShop(data.regions[regionIndex], name);
+      state.labels = new Map(Object.entries(data.game_labels || {}).map(([key, label]) => [gameKey(key), label]));
+    }
+
+    function gameLabel(game) {
+      return state.labels.get(gameKey(game)) || game || '종목 미정';
+    }
+
+    function gameBadge(game) {
+      const badge = element('span', 'game', gameLabel(game));
+      badge.style.setProperty('--game-color', GAME_COLORS[gameKey(game)] || '#586981');
+      return badge;
+    }
+
+    function sortGames(games) {
+      return [...games].sort((a, b) => collator.compare(gameLabel(a), gameLabel(b)));
+    }
+
+    function shopLabel(shop, button) {
+      const badge = element(button ? 'button' : 'span', button ? 'remove-shop' : 'favorite');
+      badge.append(element('span', 'favorite-region', shop.region), element('span', '', shop.name));
+      if (button) {
+        badge.type = 'button';
+        badge.setAttribute('aria-label', `${shop.region} ${shop.name} 선택 해제`);
+        const mark = element('span', '', '×');
+        mark.setAttribute('aria-hidden', 'true');
+        badge.append(mark);
+        badge.addEventListener('click', () => {
+          state.draft.delete(shop.key);
+          renderSelection();
+          renderShopList();
+          $('shop-search').focus();
+        });
+      }
+      const li = element('li');
+      li.append(badge);
+      return li;
+    }
+
+    function renderRegions() {
+      const available = new Set([...state.shops.values()].map(shop => shop.region));
+      const regions = state.regions.filter(region => available.delete(region));
+      regions.push(...[...available].sort(collator.compare));
+      state.regionOrder = regions;
+      if (state.region !== ALL_REGIONS && !regions.includes(state.region)) state.region = regions[0] || ALL_REGIONS;
+      $('regions').replaceChildren(...[ALL_REGIONS, ...regions].map(region => {
+        const button = element('button', 'action region', region === ALL_REGIONS ? '전체' : region);
+        button.type = 'button';
+        button.setAttribute('aria-pressed', String(state.region === region));
+        button.addEventListener('click', () => {
+          state.region = region;
+          $('shop-search').value = '';
+          for (const option of $('regions').children) option.setAttribute('aria-pressed', String(option === button));
+          renderShopList();
+        });
+        return button;
+      }));
+    }
+
+    function renderShopList() {
+      const query = $('shop-search').value.trim().toLowerCase();
+      const regionRank = new Map(state.regionOrder.map((region, index) => [region, index]));
+      const shops = [...state.shops.values()].filter(shop =>
+        (state.region === ALL_REGIONS || shop.region === state.region) && shop.name.toLowerCase().includes(query)
+      ).sort((a, b) => state.region === ALL_REGIONS ?
+        (regionRank.get(a.region) ?? Infinity) - (regionRank.get(b.region) ?? Infinity) || byName(a, b) : byName(a, b));
+      const options = shops.map(shop => {
+        const option = element('label', 'shop-option');
+        const input = element('input');
+        input.type = 'checkbox';
+        input.checked = state.draft.has(shop.key);
+        input.addEventListener('change', () => {
+          if (input.checked) state.draft.set(shop.key, shop);
+          else state.draft.delete(shop.key);
+          renderSelection();
+        });
+        option.append(input, element('span', '', state.region === ALL_REGIONS ? `[${shop.region}] ${shop.name}` : shop.name));
+        return option;
+      });
+      $('shop-list').replaceChildren(...(options.length ? options : [
+        element('p', 'message', query ? '검색 결과가 없습니다.' : '선택할 매장이 없습니다.')
+      ]));
+      $('shop-list').scrollTop = 0;
+    }
+
+    function renderSelection() {
+      $('selected-count').textContent = `선택한 매장 ${state.draft.size}곳`;
+      $('selected-shops').replaceChildren(...[...state.draft.values()].sort(byName).map(shop => shopLabel(shop, true)));
+      $('confirm').disabled = state.saving || (!state.draft.size && !state.favorites.size);
+    }
+
+    function showPicker() {
+      state.draft = new Map(state.favorites);
+      state.region = ALL_REGIONS;
+      $('shop-search').value = '';
+      $('calendar-view').hidden = true;
+      $('picker').hidden = false;
+      $('cancel').hidden = !state.favorites.size;
+      message('picker-status', state.shops.size ? '' : '매장 목록을 불러오지 못했습니다. 페이지를 새로고침해 주세요.');
+      renderRegions();
+      renderShopList();
+      renderSelection();
+      $('picker-title').focus({ preventScroll: true });
+    }
+
+    function renderDayDetails(day, events) {
+      state.detailEvents = events;
+      $('day-content').hidden = false;
+      $('detail-date').textContent = dayText(fromISO(day));
+      $('sort-time').setAttribute('aria-pressed', String(state.detailSort === 'time'));
+      $('sort-shop').setAttribute('aria-pressed', String(state.detailSort === 'shop'));
+      const unavailable = state.missingMonths.includes(day.slice(0, 7));
+      message('detail-empty', events.length ? '' : unavailable ?
+        '이날 일정 데이터를 불러오지 못했습니다.' : '이날 선택 조건에 맞는 일정이 없습니다.');
+      const ordered = [...events].sort((a, b) => state.detailSort === 'shop' ?
+        byName(a, b) || a.time.localeCompare(b.time) || collator.compare(a.subject, b.subject) :
+        a.time.localeCompare(b.time) || byName(a, b) || collator.compare(a.subject, b.subject));
+      const groups = new Map();
+      for (const event of ordered) {
+        const key = state.detailSort === 'time' ? event.time : event.key;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(event);
+      }
+      $('day-details').dataset.sort = state.detailSort;
+      $('day-details').replaceChildren(...[...groups].map(([key, groupEvents]) => {
+        const group = element('section', 'detail-group');
+        const heading = element('div', 'detail-group-heading');
+        const first = groupEvents[0];
+        heading.append(
+          element('h4', '', state.detailSort === 'time' ? key : `[${first.region}] ${first.name}`),
+          element('span', 'detail-count', `${groupEvents.length}건`)
+        );
+        const list = element('ul', 'day-details');
+        list.append(...groupEvents.map(event => {
+          const li = element('li');
+          const meta = element('div', 'event-meta');
+          const line = element('div', 'event-line');
+          line.append(gameBadge(event.game), element('span', 'event-shop', `[${event.region}] ${event.name}`));
+          const title = element('strong');
+          if (event.sourceUrl) {
+            const link = element('a', 'event-title-link', event.subject);
+            link.href = event.sourceUrl;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.title = '원본 페이지 새 탭에서 열기';
+            title.append(link);
+          } else {
+            title.textContent = event.subject;
+          }
+          meta.append(line, title);
+          if (state.detailSort === 'shop') {
+            const time = element('time', '', event.time);
+            time.dateTime = `${event.day}T${event.time}+09:00`;
+            li.append(time, meta);
+          } else {
+            li.append(meta);
+          }
+          return li;
+        }));
+        group.append(heading, list);
+        return group;
+      }));
+    }
+
+    function selectDay(day, events) {
+      state.selectedDay = state.selectedDay === day ? null : day;
+      if (state.selectedDay) {
+        renderDayDetails(day, events);
+        if (window.matchMedia('(max-width: 820px)').matches) {
+          $('day-content').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } else {
+        $('day-content').hidden = true;
+      }
+      for (const button of $('week-grid').children) {
+        button.setAttribute('aria-expanded', String(button.dataset.day === state.selectedDay));
+      }
+    }
+
+    function filterButton(label, value) {
+      const button = element('button', 'favorite filter-option', label);
+      button.type = 'button';
+      button.dataset.filterValue = value ?? '';
+      button.setAttribute('aria-pressed', String(value === null ? state.storeFilter === null :
+        state.storeFilter?.has(value) || false));
+      button.addEventListener('click', () => {
+        if (value === null) {
+          state.storeFilter = null;
+        } else {
+          const selected = new Set(state.storeFilter || []);
+          if (selected.has(value)) selected.delete(value);
+          else selected.add(value);
+          state.storeFilter = selected.size ? selected : null;
+        }
+        renderFilters();
+        renderWeek();
+        const focusValue = state.storeFilter === null ? '' : value;
+        [...$('favorite-shops').querySelectorAll('button')]
+          .find(item => item.dataset.filterValue === focusValue)?.focus({ preventScroll: true });
+      });
+      return button;
+    }
+
+    function renderFilters() {
+      const shops = [...state.favorites.values()].sort(byName);
+      const validStores = new Set(shops.map(shop => shop.key));
+      if (state.storeFilter) {
+        state.storeFilter = new Set([...state.storeFilter].filter(key => validStores.has(key)));
+        if (!state.storeFilter.size) state.storeFilter = null;
+      }
+      const allStores = element('li');
+      allStores.append(filterButton('전체 매장', null));
+      $('favorite-shops').replaceChildren(allStores, ...shops.map(shop => {
+        const li = element('li');
+        const button = filterButton('', shop.key);
+        button.append(element('span', 'favorite-region', shop.region), element('span', '', shop.name));
+        li.append(button);
+        return li;
+      }));
+    }
+
+    function renderWeek() {
+      const events = state.events.filter(event =>
+        state.favorites.has(event.key) &&
+        (!state.storeFilter || state.storeFilter.has(event.key))
+      );
+      $('week-grid').replaceChildren(...state.days.map(day => {
+        const items = events.filter(event => event.day === day)
+          .sort((a, b) => a.time.localeCompare(b.time) || byName(a, b));
+        const date = fromISO(day);
+        const button = element('button', 'day');
+        button.type = 'button';
+        button.dataset.day = day;
+        button.setAttribute('aria-controls', 'day-content');
+        button.setAttribute('aria-expanded', String(day === state.selectedDay));
+        const heading = element('span', 'day-date');
+        heading.append(element('strong', '', `${date.getUTCMonth() + 1}/${date.getUTCDate()}`),
+          element('span', '', `${WEEKDAYS[date.getUTCDay()]}요일`));
+        if (day === state.today) {
+          button.setAttribute('aria-current', 'date');
+          heading.append(element('span', 'today-tag', '오늘'));
+        }
+        const games = sortGames(new Set(items.map(event => gameKey(event.game))));
+        const labels = element('span', 'games');
+        labels.append(...(games.length ? games.map(gameBadge) : [element('span', 'empty-day',
+          state.missingMonths.includes(day.slice(0, 7)) ? '일정 확인 불가' : '일정 없음')]));
+        button.append(heading, labels);
+        button.addEventListener('click', () => selectDay(day, items));
+        return button;
+      }));
+      if (state.selectedDay && state.days.includes(state.selectedDay)) {
+        const items = events.filter(event => event.day === state.selectedDay);
+        renderDayDetails(state.selectedDay, items);
+      } else {
+        state.selectedDay = null;
+        $('day-content').hidden = true;
+      }
+    }
+
+    function showCalendar() {
+      if (!state.hasShownCalendar) {
+        state.selectedDay = state.today;
+        state.hasShownCalendar = true;
+      }
+      $('picker').hidden = true;
+      $('calendar-view').hidden = false;
+      const first = fromISO(state.days[0]);
+      const last = fromISO(state.days[6]);
+      const endYear = first.getUTCFullYear() === last.getUTCFullYear() ? '' : `${last.getUTCFullYear()}년 `;
+      $('week-range').textContent = `${first.getUTCFullYear()}년 ${dayText(first)} – ${endYear}${dayText(last)} · 한국 시간`;
+      message('week-status', state.missingMonths.length ?
+        `${state.missingMonths.join(', ')} 일정 데이터를 불러오지 못했습니다. 페이지를 새로고침해 주세요.` : '');
+      renderFilters();
+      renderWeek();
+    }
+
+    $('shop-search').addEventListener('input', renderShopList);
+    for (const [id, mode] of [['sort-time', 'time'], ['sort-shop', 'shop']]) {
+      $(id).addEventListener('click', () => {
+        state.detailSort = mode;
+        if (state.selectedDay) renderDayDetails(state.selectedDay, state.detailEvents);
+      });
+    }
+    $('edit').addEventListener('click', showPicker);
+    $('cancel').addEventListener('click', () => {
+      showCalendar();
+      $('edit').focus({ preventScroll: true });
+    });
+    $('confirm').addEventListener('click', async () => {
+      state.saving = true;
+      $('picker').inert = true;
+      renderSelection();
+      try {
+        await saveFavorites();
+        Object.assign(state, await loadFavorites());
+        if (state.favorites.size) showCalendar();
+        else showPicker();
+      } catch {
+        message('picker-status', '즐겨찾기를 저장하지 못했습니다. 다시 시도해 주세요.');
+      } finally {
+        $('picker').inert = false;
+        state.saving = false;
+        renderSelection();
+        (state.favorites.size && $('picker').hidden ? $('edit') : $('picker-title'))
+          .focus({ preventScroll: true });
+      }
+    });
+
+    async function init() {
+      const [storage, , calendar] = await Promise.allSettled([
+        openDB().then(db => { state.db = db; return loadFavorites(); }),
+        loadCatalog(),
+        loadCalendar()
+      ]);
+      if (storage.status === 'rejected') {
+        message('startup', '브라우저 내장 DB를 열 수 없습니다. 브라우저 저장소를 허용한 뒤 새로고침해 주세요.');
+        return;
+      }
+      if (calendar.status === 'rejected') {
+        message('startup', '주간 일정을 불러오지 못했습니다. 페이지를 새로고침해 주세요.');
+        return;
+      }
+      Object.assign(state, storage.value);
+      for (const shop of state.favorites.values()) addShop(shop.region, shop.name);
+      $('startup').hidden = true;
+      if (state.favorites.size) showCalendar();
+      else showPicker();
+    }
+    init();
+  </script>
+</body>
+</html>
