@@ -227,19 +227,8 @@
     const collator = new Intl.Collator('ko', { numeric: true });
     const byName = (a, b) => collator.compare(a.name, b.name) || collator.compare(a.region, b.region);
     const shopKey = (region, name) => JSON.stringify([region, name]);
-    const favoriteNameAliases = new Map([
-      ['꾸러기카드샵', '신도림 꾸러기카드샵'],
-      ['꾸러기 카드샵', '신도림 꾸러기카드샵'],
-      ['범계(안양) 트레이너스', '안양 트레이너스'],
-      ['범계 트레이너스', '안양 트레이너스'],
-      ['진주 TCG 팩토리', '진주 TCG팩토리'],
-      ['티씨지라보', '은평 TCG LABO'],
-      ['목동 듀얼 파크', '목동 듀얼파크']
-    ]);
-    const normalizeFavorite = shop => {
-      const name = favoriteNameAliases.get(shop.name);
-      return name ? { ...shop, name, key: shopKey(shop.region, name) } : shop;
-    };
+    const shopAliases = new Map();
+    const shopSearchAliases = new Map();
     const gameKey = game => game.trim().toUpperCase();
     const isoDay = day => day.toISOString().slice(0, 10);
     const fromISO = iso => new Date(`${iso}T00:00:00Z`);
@@ -284,23 +273,23 @@
 
     function loadFavorites() {
       return new Promise((resolve, reject) => {
-        const tx = state.db.transaction(STORE, 'readonly');
-        const shops = tx.objectStore(STORE).getAll();
-        tx.oncomplete = () => {
-          const updated = shops.result.map(normalizeFavorite);
-          const favorites = new Map(updated.map(shop => [shop.key, shop]));
-          const changed = shops.result.filter(shop => favoriteNameAliases.has(shop.name));
-          if (!changed.length) {
-            resolve({ favorites });
-            return;
+        const tx = state.db.transaction(STORE, 'readwrite');
+        const store = tx.objectStore(STORE);
+        const request = store.getAll();
+        const favorites = new Map();
+        request.onsuccess = () => {
+          const savedKeys = new Set(request.result.map(shop => shop.key));
+          for (const saved of request.result) {
+            const shop = normalizeShop(saved.region, saved.name);
+            if (!shop) continue;
+            favorites.set(shop.key, { ...saved, ...shop });
+            if (shop.key !== saved.key) store.delete(saved.key);
           }
-          const migration = state.db.transaction(STORE, 'readwrite');
-          const store = migration.objectStore(STORE);
-          for (const shop of changed) store.delete(shop.key);
-          for (const shop of changed) store.put(normalizeFavorite(shop));
-          migration.oncomplete = () => resolve({ favorites });
-          migration.onabort = () => reject(migration.error);
+          for (const shop of favorites.values()) {
+            if (!savedKeys.has(shop.key)) store.put(shop);
+          }
         };
+        tx.oncomplete = () => resolve({ favorites });
         tx.onabort = () => reject(tx.error);
       });
     }
@@ -326,10 +315,26 @@
       return response.json();
     }
 
+    async function loadShopAliases() {
+      const data = await loadJSON('store_alias.json');
+      for (const [alias, name] of Object.entries({ ...data.aliases, ...data.shop_calendar_aliases })) {
+        shopAliases.set(alias, name);
+        if (!shopSearchAliases.has(name)) shopSearchAliases.set(name, []);
+        shopSearchAliases.get(name).push(alias.toLowerCase());
+      }
+    }
+
+    function normalizeShop(region, name) {
+      region = region?.trim();
+      name = name?.trim();
+      name = shopAliases.get(name) || name;
+      return region && name ? { key: shopKey(region, name), region, name } : null;
+    }
+
     function addShop(region, name) {
-      if (!region || !name) return;
-      const key = shopKey(region, name);
-      state.shops.set(key, { key, region, name });
+      const shop = normalizeShop(region, name);
+      if (shop) state.shops.set(shop.key, shop);
+      return shop;
     }
 
     function originalUrl(raw) {
@@ -346,14 +351,13 @@
       const dateTime = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}):\d{2}$/.exec(event.start);
       const place = /^\[([^\]]+)\]\s*(.+)$/.exec(event.title);
       if (!dateTime || !place) return null;
-      const region = place[1].trim();
       const separator = place[2].lastIndexOf(' - ');
-      const name = (separator < 0 ? place[2] : place[2].slice(0, separator)).trim();
+      const name = separator < 0 ? place[2] : place[2].slice(0, separator);
       const game = separator < 0 ? '' : place[2].slice(separator + 3).trim();
-      addShop(region, name);
-      if (!state.days.includes(dateTime[1])) return null;
+      const shop = addShop(place[1], name);
+      if (!shop || !state.days.includes(dateTime[1])) return null;
       return {
-        key: shopKey(region, name), name, region, game, day: dateTime[1], time: dateTime[2],
+        ...shop, game, day: dateTime[1], time: dateTime[2],
         subject: event.subject?.trim() || '제목 없음', sourceUrl: originalUrl(event.xUrl)
       };
     }
@@ -370,13 +374,21 @@
       const results = await Promise.allSettled(months.map(month =>
         known && !known.has(month) ? { events: [] } : loadJSON(`data/calendar_${month}.json`)
       ));
+      const events = new Map();
       results.forEach((result, i) => {
         if (result.status === 'fulfilled' && Array.isArray(result.value.events)) {
-          state.events.push(...result.value.events.map(readEvent).filter(Boolean));
+          for (const raw of result.value.events) {
+            const event = readEvent(raw);
+            if (!event) continue;
+            const key = JSON.stringify([event.key, gameKey(event.game), event.day, event.time]);
+            const previous = events.get(key);
+            if (!previous || (!previous.sourceUrl && event.sourceUrl)) events.set(key, event);
+          }
         } else {
           state.missingMonths.push(months[i]);
         }
       });
+      state.events = [...events.values()];
     }
 
     async function loadCatalog() {
@@ -445,7 +457,9 @@
       const query = $('shop-search').value.trim().toLowerCase();
       const regionRank = new Map(state.regionOrder.map((region, index) => [region, index]));
       const shops = [...state.shops.values()].filter(shop =>
-        (state.region === ALL_REGIONS || shop.region === state.region) && shop.name.toLowerCase().includes(query)
+        (state.region === ALL_REGIONS || shop.region === state.region) &&
+        (shop.name.toLowerCase().includes(query) ||
+          shopSearchAliases.get(shop.name)?.some(alias => alias.includes(query)))
       ).sort((a, b) => state.region === ALL_REGIONS ?
         (regionRank.get(a.region) ?? Infinity) - (regionRank.get(b.region) ?? Infinity) || byName(a, b) : byName(a, b));
       const options = shops.map(shop => {
@@ -693,6 +707,7 @@
     });
 
     async function init() {
+      await loadShopAliases().catch(error => console.warn('매장 별칭을 불러오지 못했습니다.', error));
       const [storage, , calendar] = await Promise.allSettled([
         openDB().then(db => { state.db = db; return loadFavorites(); }),
         loadCatalog(),
