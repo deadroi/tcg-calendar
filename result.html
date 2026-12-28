@@ -578,7 +578,7 @@ function openModal(dateStr) {
       const btn = document.createElement('button');
       btn.type = "button"; btn.className = "btn-deck"; btn.textContent = "🃏 덱리스트 보기";
       const header = `[${r}] ${store} · ${GAME_LABEL[g]||g}${winner ? ' · 🏆 ' + winner : ''}`;
-      btn.addEventListener('click', () => openDeckWindow(rid, sid, header, resultTitle, xUrl));
+      btn.addEventListener('click', () => openDeckWindow(rid, sid, header, resultTitle, xUrl, g));
       actions.appendChild(btn);
     }
     modalList.appendChild(li);
