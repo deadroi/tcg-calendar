@@ -387,7 +387,6 @@ let WEEKS_DATA = [];
 let MONTHS_DATA = [];
 let GAME_LABEL = {};
 let GAME_COLORS = {};
-let ALL_GAMES = [];
 
 let selectedGame = 'ALL';
 let selectedPeriod = 'week'; // 'week' | 'month'
@@ -491,7 +490,17 @@ function renderFilters() {
   div.className = 'sidebar-divider';
   el.appendChild(div);
 
-  ALL_GAMES.forEach(game => {
+  const activeGames = new Set();
+  for (const period of data) {
+    for (const [game, decks] of Object.entries(period.games)) {
+      if (decks.some(deck => deck.count > 0)) activeGames.add(game);
+    }
+  }
+  if (!activeGames.has(selectedGame)) selectedGame = 'ALL';
+  const filterGames = [...activeGames].sort((a, b) =>
+    (GAME_LABEL[a] || a).localeCompare(GAME_LABEL[b] || b, 'ko')
+  );
+  filterGames.forEach(game => {
     const btn = makeFilterBtn(game, GAME_LABEL[game] || game, GAME_COLORS[game], data);
     el.appendChild(btn);
   });
@@ -706,7 +715,6 @@ async function init() {
     MONTHS_DATA = data.months || [];
     GAME_LABEL = data.gameLabels || {};
     GAME_COLORS = data.gameColors || {};
-    ALL_GAMES = data.games || [];
     MONTH_KEYS = MONTHS_DATA.map(m => m.month_key);
     selectedMonth = MONTH_KEYS.length > 0 ? MONTH_KEYS[0] : null;
     renderMonthNav();
