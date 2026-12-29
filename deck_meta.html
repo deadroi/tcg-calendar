@@ -478,6 +478,10 @@ document.querySelectorAll('.period-btn').forEach(btn => {
 });
 
 /* ─── 필터 버튼 렌더 ─── */
+function compareGameLabels(a, b) {
+  return (GAME_LABEL[a] || a).localeCompare(GAME_LABEL[b] || b, 'ko');
+}
+
 function renderFilters() {
   const el = document.getElementById('gameFilters');
   el.innerHTML = '';
@@ -497,9 +501,7 @@ function renderFilters() {
     }
   }
   if (!activeGames.has(selectedGame)) selectedGame = 'ALL';
-  const filterGames = [...activeGames].sort((a, b) =>
-    (GAME_LABEL[a] || a).localeCompare(GAME_LABEL[b] || b, 'ko')
-  );
+  const filterGames = [...activeGames].sort(compareGameLabels);
   filterGames.forEach(game => {
     const btn = makeFilterBtn(game, GAME_LABEL[game] || game, GAME_COLORS[game], data);
     el.appendChild(btn);
@@ -564,7 +566,7 @@ function renderContent() {
     grid.className = 'game-grid';
 
     const gamesToShow = selectedGame === 'ALL'
-      ? Object.keys(p.games)
+      ? Object.keys(p.games).sort(compareGameLabels)
       : [selectedGame].filter(g => p.games[g]);
 
     gamesToShow.forEach(game => {
